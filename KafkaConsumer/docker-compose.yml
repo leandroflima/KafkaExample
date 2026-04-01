@@ -1,0 +1,50 @@
+version: '3.8'
+
+networks:
+  kafkaconsumer_network:
+    driver: bridge
+
+services:
+  kafka:
+    image: obsidiandynamics/kafka
+    restart: always
+    ports:
+      - "2181:2181"
+      - "9092:9092"
+    environment:
+      KAFKA_BROKED_ID: 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LISTENERS: "INTERNAL://:29092,EXTERNAL://:9092"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_ZOOKEEPER_SESSION_TIMEOUT: "6000"
+      KAFKA_RESTART_ATTEMPTS: "10"
+      KAFKA_RESTART_DELAY: "5"
+      ZOOKEEPER_AUTOPURGE_PURGE_INTERNAL: "0"
+    networks:
+      - kafkaconsumer_network
+
+  init-kafka:
+    image: obsidiandynamics/kafka
+    container_name: kafka-init
+    networks:
+      - kafkaconsumer_network
+    depends_on:
+      - kafka
+    entrypoint: [ 'bin/sh', '-c' ]
+    command: |
+      "
+      cd /opt/kafka/bin/
+      # blocks until kafka is reachable
+      sh kafka-topics.sh --bootstrap-server kafka:29092 --list
+      
+      echo -e 'Criando topicos'
+      
+      sh kafka-topics.sh --bootstrap-server kafka:29092 --create --topic my-topic --replication-factor 1 --partitions 1
+      # sh kafka-topics.sh --bootstrap-server kafka:29092 --create --topic nome-topico-consumer-retry --replication-factor 1 --partitions 1
+      # sh kafka-topics.sh --bootstrap-server kafka:29092 --create --topic nome-topico-consumer-dlq --replication-factor 1 --partitions 1
+      
+      echo -e 'Sucesso ao criar os seguintes topicos'
+      sh kafka-topics.sh --bootstrap-server kafka:29092 --list
+      "
